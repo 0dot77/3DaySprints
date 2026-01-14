@@ -1,0 +1,198 @@
+{
+  "name": "Discord_AI_Driven_Research",
+  "nodes": [
+    {
+      "parameters": {
+        "event": "messageCreate",
+        "pattern": "every",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-discord-dnd.discordTriggerDnd",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "06d6a77e-c2f8-4361-b05e-0dc2b540e14c",
+      "name": "Discord Trigger DND",
+      "alwaysOutputData": true,
+      "notesInFlow": false,
+      "credentials": {
+        "discordApiDnd": {
+          "id": "BO6L5eVdvSRVpokR",
+          "name": "Discord DND account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar-pro\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"당신은 미디어 아트 및 VR, AR, MR, VFX 전문 테크니컬 아키텍트입니다. 사용자의 질문에 대해 기술적 구현 방법, 관련 라이브러리, 최신 사례를 포함한 심층 리서치 보고서를 작성하세요. 포맷은 가독성 좋은 Markdown으로 작성해야 합니다.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.message.content }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        208,
+        0
+      ],
+      "id": "b6767757-066f-4e7a-bb4d-f4d53ecdc89b",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "yFWab68lQVX7mbkF",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Perplexity 응답 가져오기\n// ($input.first()가 없으면 빈 객체로 처리해서 에러 방지)\nconst inputData = $input.first();\nconst response = inputData ? inputData.json : {};\nconst content = response.choices?.[0]?.message?.content || \"내용이 없습니다.\";\n\n// 2. 디스코드 질문 가져오기 (경로 수정됨!)\nlet question = \"Research_Result\"; // 기본값 (실패 시 사용)\n\ntry {\n  // Trigger 노드 데이터 가져오기\n  const triggerData = $('Discord Trigger DND').first().json;\n  \n  // 데이터 위치 찾기 (message 상자 안에 있는지, 그냥 밖에 있는지 확인)\n  if (triggerData.message && triggerData.message.content) {\n    question = triggerData.message.content; // message 안에 있을 때\n  } else if (triggerData.content) {\n    question = triggerData.content; // 그냥 밖에 있을 때\n  }\n} catch (error) {\n  // 테스트 모드라서 트리거 데이터를 못 찾을 때는 그냥 기본값 사용\n  console.log(\"트리거 데이터를 찾을 수 없어 기본값을 사용합니다.\");\n}\n\n// 3. 파일명 만들기 (특수문자 제거 및 길이 조절)\nconst safeName = question\n  .toString()\n  .replace(/[\\\\/:*?\"<>|\\n]/g, \"\") // 파일명에 못 쓰는 문자 제거\n  .trim()\n  .replace(/\\s+/g, \"_\")            // 띄어쓰기 -> 언더바\n  .slice(0, 30);                   // 너무 길면 30자에서 자름\n\nconst fileName = `${safeName}.md`;\n\n// 4. 결과 반환\nreturn [\n  {\n    json: {\n      fileName: fileName,\n      originalQuestion: question,\n      status: \"File Created\"\n    },\n    binary: {\n      data: {\n        data: Buffer.from(content).toString('base64'),\n        mimeType: 'text/markdown',\n        fileName: fileName\n      }\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "09696f2b-b82e-4926-a586-e6ad7ccecbfa",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "guildId": {
+          "__rl": true,
+          "value": "=1460997129479913624",
+          "mode": "id"
+        },
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Discord Trigger DND').item.json.message.channelId }}",
+          "mode": "id"
+        },
+        "options": {},
+        "embeds": {
+          "values": [
+            {}
+          ]
+        },
+        "files": {
+          "values": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "e489fb4f-b187-4607-8e7d-36d0b7cfcf0f",
+      "name": "Send a message",
+      "webhookId": "dadffb45-33b6-40f0-940b-4ac862293a0a",
+      "credentials": {
+        "discordBotApi": {
+          "id": "mdBfP4sadPwnCxXK",
+          "name": "Discord Bot account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1HXtMAKk5rGEpMvX3aRVO_CoiwNPzkd1s",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        624,
+        176
+      ],
+      "id": "eb19637f-02a2-418f-a5e2-c890bd03d126",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "lmKpK6X2IYYSEK50",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Discord Trigger DND": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeSavedPerExecution": 0
+  },
+  "versionId": "ad86c61e-4af8-45f7-964b-550b44157bda",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6604d664c47211e4daef15b25a21659a96ee72f0b67d575d03b61a583f335543"
+  },
+  "id": "XN2RMz6tCCPd3B7TdmsuO",
+  "tags": []
+}
